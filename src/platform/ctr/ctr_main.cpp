@@ -49,6 +49,7 @@
 
 #include "ctr_system.h"
 #include "ctr_input.h"
+#include "ctr_launcher.h"
 
 #include "../../gui/dosbox_splash.h"
 
@@ -512,6 +513,10 @@ void Config_Add_SDL() {
 	Pstring = sdl_sec->Add_path("mapperfile",Property::Changeable::Always,MAPPERFILE);
 	Pstring->Set_help("File used to load/save the key/event mappings from. Resetmapper only works with the default value.");
 
+	Pbool = sdl_sec->Add_bool("launcher",Property::Changeable::OnlyAtStart, true);
+	Pbool->Set_help("Show the disk image launcher on the bottom screen at startup: boot a hard disk or floppy\n"
+	                "image, or open a DOS prompt with a CD image. Not shown when DOSBox is started with commands.");
+
 }
 
 void shutdown_program() {
@@ -612,6 +617,28 @@ int main(int argc, char* argv[]) {
 				control->ParseConfigFile(config_combined.c_str());
 			} else {
 				LOG_MSG("CONFIG: Using default settings. Create a configfile to change them");
+			}
+		}
+
+		/* Disk image launcher: replaces the [autoexec] section with the chosen commands */
+		Section_prop * sdl_sec = static_cast<Section_prop *>(control->GetSection("sdl"));
+		std::string first_arg;
+		bool has_program = control->cmdline->FindCommand(1,first_arg) && !first_arg.empty() && first_arg[0] != '-';
+		if (sdl_sec && sdl_sec->Get_bool("launcher") && !has_program && !control->cmdline->FindExist("-c")) {
+			std::vector<std::string> launch;
+			if (ctr_launcher(launch)) {
+				static std::vector<std::string> args;
+				static std::vector<const char*> argp;
+				args.push_back(control->cmdline->GetFileName());
+				control->cmdline->FillVector(args);
+				args.push_back("-noautoexec");
+				for (size_t i = 0; i < launch.size(); i++) {
+					args.push_back("-c");
+					args.push_back(launch[i]);
+				}
+				for (size_t i = 0; i < args.size(); i++) argp.push_back(args[i].c_str());
+				static CommandLine launch_line((int)argp.size(), &argp[0]);
+				control->cmdline = &launch_line;
 			}
 		}
 
