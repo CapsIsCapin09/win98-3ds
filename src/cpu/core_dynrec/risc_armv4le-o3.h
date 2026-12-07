@@ -337,7 +337,14 @@ static void gen_mov_dword_to_reg_imm(HostReg dest_reg,Bit32u imm) {
 }
 
 // helper function
+// Hides an address from the optimizer. Without this, GCC folds the instruction
+// bits built from (data - addr_data) into a literal "symbol + 0xE5xxxxxx". Such a
+// literal can't be relocated in a 3DS .3dsx file: Luma3DS refuses to load it.
+#define HIDE_ADDRESS(x) __asm__("" : "+r"(x))
+
 static bool gen_mov_memval_to_reg_helper(HostReg dest_reg, Bit32u data, Bitu size, HostReg addr_reg, Bit32u addr_data) {
+	HIDE_ADDRESS(data);
+	HIDE_ADDRESS(addr_data);
 	switch (size) {
 		case 4:
 #if !(defined(C_UNALIGNED_MEMORY) || (C_TARGETCPU == ARMV7LE))
@@ -442,6 +449,8 @@ static void INLINE gen_mov_word_to_reg_imm(HostReg dest_reg,Bit16u imm) {
 
 // helper function
 static bool gen_mov_memval_from_reg_helper(HostReg src_reg, Bit32u data, Bitu size, HostReg addr_reg, Bit32u addr_data) {
+	HIDE_ADDRESS(data);
+	HIDE_ADDRESS(addr_data);
 	switch (size) {
 		case 4:
 #if !(defined(C_UNALIGNED_MEMORY) || (C_TARGETCPU == ARMV7LE))

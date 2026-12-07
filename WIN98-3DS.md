@@ -14,6 +14,9 @@ r4483) with the changes below, on the `win98-speedup` branch.
     `__THUMB_INTERWORK__` always selected the Thumb backend, and the ARMv6
     paths in `risc_armv4le-o3.h` had ARMv7-only instructions (movw/movt,
     bfi/bfc) that the 3DS's ARM11 can't run. Build flag: `CTR_DYNREC_ARM`.
+    `HIDE_ADDRESS` in that file stops GCC from folding instruction bits into
+    an address constant, which Luma3DS's loader can't relocate (it crashed
+    with an exception in the "loader" process before kit 4).
 - **Launcher** on the bottom screen at startup. It browses the SD card and:
   - boots hard disk and floppy images, or opens a DOS prompt with a disk on
     C:/A: and an .iso on D:
@@ -28,7 +31,7 @@ r4483) with the changes below, on the `win98-speedup` branch.
   chosen; any other value is kept.
 - Builds with current devkitARM (GCC 16).
 
-How to use it, and Windows 98 install steps: `docs/win98-3ds/test-kit-3-README.txt`.
+How to use it, and Windows 98 install steps: `docs/win98-3ds/test-kit-4-README.txt`.
 
 ## Building
 
@@ -43,6 +46,11 @@ make -f Makefile.ctr BUILD=build-armjit    TARGET=dosbox-3ds-armjit    APP_TITLE
 ```
 
 Each makes a `.3dsx` for the Homebrew Launcher. Versions 2 and 3 need Luma3DS.
+Then check that Luma3DS can load them:
+
+```sh
+tests/check_3dsx.py dosbox-3ds-*.3dsx
+```
 
 ## Tests (on a Linux PC)
 
@@ -52,11 +60,16 @@ Each makes a `.3dsx` for the Homebrew Launcher. Versions 2 and 3 need Luma3DS.
   and the ARM JIT, and a deliberately broken JIT was caught.
   Expected hashes: `A969AB92 6F58B5B4` (default) and `27C8849E BFAB6F41`
   (`CPUTEST 3000`). `tests/RUNTEST.BAT` runs the test the way the kit does.
+- `tests/check_3dsx.py` re-runs the relocation pass of Luma3DS's loader on
+  a .3dsx and reports words it would refuse. Kits 1-3's ARM JIT build had 23
+  and crashed in the "loader" process on a real 3DS.
 - `tests/launcher/` checks the launcher's listing, disk geometry, new disks,
   CD boot extraction and DOSBox commands against real images. A harness runs
   the bottom-screen UI with scripted buttons. See its README.
 
 ## Status
 
-Everything so far is tested off-hardware only (Linux, qemu-arm, DOSBox on a
-PC). Waiting on results from a real New 3DS XL.
+On a real New 3DS XL: kit 3's ARM JIT build didn't start (Luma3DS loader
+exception, R0 = D96077FA). Fixed in kit 4. Everything else is tested
+off-hardware only so far (Linux, qemu-arm, DOSBox on a PC). Waiting on
+results from the 3DS.
