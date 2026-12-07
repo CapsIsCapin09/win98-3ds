@@ -1,4 +1,7 @@
-*.elf
+build*/
 *.3dsx
-*.cia
-build/
+*.elf
+*.smdh
+*.map
+*.bgr.o
+*_bgr.h

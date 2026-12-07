@@ -23,7 +23,8 @@
 #include "risc_armv4le-common.h"
 
 // choose your destiny:
-#if C_TARGETCPU == ARMV7LE
+#if C_TARGETCPU == ARMV7LE || (C_TARGETCPU == ARMV6LE && defined(CTR_DYNREC_ARM))
+	// 3DS: CTR_DYNREC_ARM selects the ARM-mode generator instead of the Thumb one
 	#include "risc_armv4le-o3.h"
 #else
 	#if defined(__THUMB_INTERWORK__)

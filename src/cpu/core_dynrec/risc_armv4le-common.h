@@ -89,7 +89,15 @@ typedef Bit8u HostReg;
 
 static void cache_block_closing(const Bit8u* block_start,Bitu block_size) {
 #if defined(__3DS__)
+#if defined(CTR_FAST_FLUSH)
+	// Only flush the code that was just written. The block can extend past
+	// block_size when it is the last block in the cache, so use cache.pos too.
+	const Bit8u* block_end = block_start + block_size;
+	if (cache.pos > block_end) block_end = cache.pos;
+	_FlushCodeRange(block_start, (unsigned int)(block_end - block_start));
+#else
 	_InvalidateAndFlushCaches();
+#endif
 #elif (__ARM_EABI__)
 	//flush cache - eabi
 	register unsigned long _beg __asm ("a1") = (unsigned long)(block_start);				// block start

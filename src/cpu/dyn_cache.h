@@ -687,6 +687,10 @@ static void cache_init(bool enable) {
 //		link_blocks[1].cache.start=cache.pos;
 		dyn_run_code();
 #endif
+#if defined(__3DS__) && defined(CTR_FAST_FLUSH)
+		// the stubs above are never passed to cache_block_closing(), so make them visible here
+		_InvalidateAndFlushCaches();
+#endif
 
 		cache.free_pages=0;
 		cache.last_page=0;
