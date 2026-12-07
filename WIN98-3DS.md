@@ -33,6 +33,9 @@ r4483) with the changes below, on the `win98-speedup` branch.
 - **Fast CPU settings by default** on the 3DS: core=dynamic and cycles=max.
   `auto`, the old default written into existing config files, counts as not
   chosen; any other value is kept.
+- No "Mapper file not found" error at startup when no button layout has been
+  saved yet (the default buttons are used, as before). The error still
+  shows when "load" is tapped in the mapper screen.
 - Builds with current devkitARM (GCC 16).
 
 How to use it, and Windows 98 install steps: `docs/win98-3ds/test-kit-5-README.txt`.

@@ -401,13 +401,16 @@ static int MAPPER_SaveBinds(void)
 	return 0;
 }
 
-static int MAPPER_LoadBinds(void)
+// report_missing: show an error if there is no mapper file. At startup a
+// missing file is normal (nothing was saved yet): the default buttons are used.
+static int MAPPER_LoadBinds(bool report_missing)
 {
 	int i;
 	FILE *fptr;
 
 	if ((fptr = fopen(ctr_mapperFile.c_str(),"rb")) == NULL){
-		ctr_sys_error(false,"Error reading mapper file:\n\nMapper file not found.");
+		if (report_missing)
+			ctr_sys_error(false,"Error reading mapper file:\n\nMapper file not found.");
 		return -1;
 	}
 
@@ -876,7 +879,7 @@ void touch_event()
 		{
 			if ( CurrentMode.idle_timestamp == 0 )
 			{
-				MAPPER_LoadBinds();
+				MAPPER_LoadBinds(false);
 
 				isInit = true;
 				CurrentMode.idle_timestamp  = svcGetSystemTick();
@@ -1217,7 +1220,7 @@ void touch_event()
 							else if (T_Y > 172 && T_Y < 190)
 							{
 								if (T_X < 252)
-									MAPPER_LoadBinds();
+									MAPPER_LoadBinds(true);
 								else if (T_X > 254 && T_X < 287)
 								{
 									/*reset button*/
