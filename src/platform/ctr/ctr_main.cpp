@@ -620,6 +620,17 @@ int main(int argc, char* argv[]) {
 			}
 		}
 
+		/* Fastest CPU settings on the 3DS. Config files written by earlier versions say
+		   "auto" for both, so auto counts as not chosen; other values are kept. */
+		Section_prop * cpu_sec = static_cast<Section_prop *>(control->GetSection("cpu"));
+		if (cpu_sec) {
+#if (C_DYNREC)
+			if (!strcasecmp(cpu_sec->Get_string("core"), "auto")) cpu_sec->HandleInputline("core=dynamic");
+#endif
+			std::string cycles = cpu_sec->GetPropValue("cycles");
+			if (cycles.empty() || !strncasecmp(cycles.c_str(), "auto", 4)) cpu_sec->HandleInputline("cycles=max");
+		}
+
 		/* Disk image launcher: replaces the [autoexec] section with the chosen commands */
 		Section_prop * sdl_sec = static_cast<Section_prop *>(control->GetSection("sdl"));
 		std::string first_arg;

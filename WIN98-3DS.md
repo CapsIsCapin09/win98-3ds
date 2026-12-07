@@ -19,12 +19,16 @@ r4483) with the changes below, on the `win98-speedup` branch.
     C:/A: and an .iso on D:
   - boots an .iso's El Torito startup floppy, with a hard disk attached
   - makes new FAT16 hard disk images (256 MB to 2 GB, with MBR boot code)
+  - runs DOS programs (.com/.exe/.bat) with their folder as C:
 
   Files: `src/platform/ctr/ctr_launcher*.{cpp,h}`, `src/platform/ctr/launcher/`.
   `[sdl] launcher=false` turns it off.
+- **Fast CPU settings by default** on the 3DS: core=dynamic and cycles=max.
+  `auto`, the old default written into existing config files, counts as not
+  chosen; any other value is kept.
 - Builds with current devkitARM (GCC 16).
 
-How to use it, and Windows 98 install steps: `docs/win98-3ds/test-kit-2-README.txt`.
+How to use it, and Windows 98 install steps: `docs/win98-3ds/test-kit-3-README.txt`.
 
 ## Building
 
@@ -47,7 +51,7 @@ Each makes a `.3dsx` for the Homebrew Launcher. Versions 2 and 3 need Luma3DS.
   tree under qemu-arm gave the same hash with the interpreter, the Thumb JIT
   and the ARM JIT, and a deliberately broken JIT was caught.
   Expected hashes: `A969AB92 6F58B5B4` (default) and `27C8849E BFAB6F41`
-  (`CPUTEST 3000`).
+  (`CPUTEST 3000`). `tests/RUNTEST.BAT` runs the test the way the kit does.
 - `tests/launcher/` checks the launcher's listing, disk geometry, new disks,
   CD boot extraction and DOSBox commands against real images. A harness runs
   the bottom-screen UI with scripted buttons. See its README.

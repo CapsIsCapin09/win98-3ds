@@ -496,10 +496,19 @@ void DOSBOX_Init(void) {
 		"dynamic",
 #endif
 		"normal", "simple",0 };
+#if defined(__3DS__) && (C_DYNREC)
+	// the 3DS is too slow for anything but the JIT
+	Pstring = secprop->Add_string("core",Property::Changeable::WhenIdle,"dynamic");
+#else
 	Pstring = secprop->Add_string("core",Property::Changeable::WhenIdle,"auto");
+#endif
 	Pstring->Set_values(cores);
 	Pstring->Set_help("CPU Core used in emulation. auto will switch to dynamic if available and\n"
-		"appropriate.");
+		"appropriate."
+#if defined(__3DS__)
+		"\nOn the 3DS, auto is treated as dynamic."
+#endif
+		);
 
 	const char* cputype_values[] = { "auto", "386", "386_slow", "486_slow", "pentium_slow", "386_prefetch", 0};
 	Pstring = secprop->Add_string("cputype",Property::Changeable::Always,"auto");
@@ -517,11 +526,20 @@ void DOSBOX_Init(void) {
 		"  'fixed #number' will set a fixed number of cycles. This is what you usually\n"
 		"                  need if 'auto' fails (Example: fixed 4000).\n"
 		"  'max'           will allocate as much cycles as your computer is able to\n"
-		"                  handle.");
+		"                  handle."
+#if defined(__3DS__)
+		"\nOn the 3DS, the default is max, and auto is treated as max."
+#endif
+		);
 
 	const char* cyclest[] = { "auto","fixed","max","%u",0 };
+#if defined(__3DS__)
+	Pstring = Pmulti_remain->GetSection()->Add_string("type",Property::Changeable::Always,"max");
+	Pmulti_remain->SetValue("max");
+#else
 	Pstring = Pmulti_remain->GetSection()->Add_string("type",Property::Changeable::Always,"auto");
 	Pmulti_remain->SetValue("auto");
+#endif
 	Pstring->Set_values(cyclest);
 
 	Pstring = Pmulti_remain->GetSection()->Add_string("parameters",Property::Changeable::Always,"");
