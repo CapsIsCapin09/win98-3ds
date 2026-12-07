@@ -12,7 +12,8 @@ enum LauncherKind {
 	LK_DIR,     // folder
 	LK_CD,      // .iso / .cue  -> CD-ROM drive
 	LK_HDD,     // .img / .vhd bigger than a floppy -> hard disk
-	LK_FLOPPY   // .img / .ima / .flp / .vfd up to 2.88 MB -> floppy
+	LK_FLOPPY,  // .img / .ima / .flp / .vfd up to 2.88 MB -> floppy
+	LK_PROGRAM  // .com / .exe / .bat -> run it, with its folder as C:
 };
 
 struct LauncherEntry {
@@ -44,6 +45,11 @@ bool launcher_hdd_geometry(const std::string& path, LauncherGeometry& g, std::st
 // floppy, attach_hdd (if not empty) is attached as the first hard disk (C:).
 bool launcher_cmds_boot(const std::string& path, LauncherKind kind, const std::string& attach_hdd,
                         std::vector<std::string>& cmds, std::string& error);
+
+// DOSBox commands that mount a program's folder as C: (and cd as D:, if not
+// empty) and, when run is set, start the program.
+bool launcher_cmds_run(const std::string& path, const std::string& cd, bool run,
+                       std::vector<std::string>& cmds, std::string& error);
 
 // New hard disk images: an MBR, one empty FAT16 partition, 63 sectors x
 // 520 cylinders, with the heads picked for the size.

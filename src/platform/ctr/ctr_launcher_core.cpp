@@ -56,6 +56,7 @@ static bool image_kind(const std::string& name, uint64_t size, LauncherKind& kin
 	std::string n = lower(name);
 	if (ends_with(n, ".iso") || ends_with(n, ".cue")) { kind = LK_CD; return true; }
 	if (ends_with(n, ".ima") || ends_with(n, ".flp") || ends_with(n, ".vfd")) { kind = LK_FLOPPY; return true; }
+	if (ends_with(n, ".com") || ends_with(n, ".exe") || ends_with(n, ".bat")) { kind = LK_PROGRAM; return true; }
 	if (ends_with(n, ".img") || ends_with(n, ".vhd")) {
 		kind = (size <= FLOPPY_MAX) ? LK_FLOPPY : LK_HDD;
 		return true;
@@ -215,6 +216,35 @@ bool launcher_cmds_boot(const std::string& path, LauncherKind kind, const std::s
 	}
 	error = "Only disk images can be booted.";
 	return false;
+}
+
+// A DOS 8.3 name: DOS can't start a program by its long name.
+static bool dos_name(const std::string& name) {
+	size_t dot = name.rfind('.');
+	std::string base = name.substr(0, dot), ext = (dot == std::string::npos) ? "" : name.substr(dot + 1);
+	if (base.empty() || base.size() > 8 || ext.size() > 3) return false;
+	for (size_t i = 0; i < name.size(); i++) {
+		unsigned char c = name[i];
+		if (i == dot) continue;
+		if (!isalnum(c) && !strchr("!#$%&'()-@^_`{}~", c)) return false;
+	}
+	return true;
+}
+
+bool launcher_cmds_run(const std::string& path, const std::string& cd, bool run,
+                       std::vector<std::string>& cmds, std::string& error) {
+	cmds.clear();
+	std::string name = launcher_basename(path);
+	if (run && !dos_name(name)) {
+		error = "DOS can't run " + name + ": rename it to 8 letters or fewer, like GAME.EXE.";
+		return false;
+	}
+	std::string dir = path.substr(0, path.size() - name.size());  // keeps the trailing slash
+	cmds.push_back("mount c " + quoted(dir));
+	if (!cd.empty()) cmds.push_back("imgmount d " + quoted(cd) + " -t iso");
+	cmds.push_back("c:");
+	if (run) cmds.push_back(name);
+	return true;
 }
 
 // --- new hard disk images -----------------------------------------------------

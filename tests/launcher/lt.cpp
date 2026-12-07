@@ -8,7 +8,7 @@
 static const char* kind_name(LauncherKind k) {
 	switch (k) {
 	case LK_PARENT: return "PARENT"; case LK_DIR: return "DIR"; case LK_CD: return "CD";
-	case LK_HDD: return "HDD"; case LK_FLOPPY: return "FLOPPY";
+	case LK_HDD: return "HDD"; case LK_FLOPPY: return "FLOPPY"; case LK_PROGRAM: return "PROGRAM";
 	}
 	return "?";
 }
@@ -47,6 +47,8 @@ int main(int argc, char** argv) {
 	}
 	if (op == "boot" && argc >= 4)
 		return print(launcher_cmds_boot(argv[2], kind_of(argv[3]), argc >= 5 ? argv[4] : "", cmds, error), cmds, error);
+	if (op == "run" && argc >= 5)  // run PATH CD RUN(0/1)
+		return print(launcher_cmds_run(argv[2], argv[3], atoi(argv[4]) != 0, cmds, error), cmds, error);
 	if (op == "make" && argc >= 4) {  // make PATH SIZE (0-3)
 		if (!launcher_make_hdd(argv[2], atoi(argv[3]), error)) { printf("ERROR: %s\n", error.c_str()); return 1; }
 		printf("made %s (%s)\n", argv[2], launcher_newdisk_label(atoi(argv[3])));

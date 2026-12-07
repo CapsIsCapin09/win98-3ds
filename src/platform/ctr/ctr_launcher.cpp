@@ -108,6 +108,7 @@ static std::string kind_tag(const LauncherEntry& e) {
 	case LK_CD:     return "CD " + size_text(e.size);
 	case LK_HDD:    return "HDD " + size_text(e.size);
 	case LK_FLOPPY: return "Floppy";
+	case LK_PROGRAM: return "Program";
 	default:        return "";
 	}
 }
@@ -211,6 +212,7 @@ struct Launcher {
 		case LK_DIR:    return "A: open folder";
 		case LK_CD:     return marked_hdd().empty() ? "A: DOS prompt, CD on D:   Y: boot the CD"
 		                                            : "A: DOS prompt, CD on D:   Y: boot the CD with C:";
+		case LK_PROGRAM: return "A: run it (its folder is C:)   Y: DOS prompt there";
 		case LK_HDD:    return "A: boot this disk   Y: DOS prompt, disk on C:";
 		case LK_FLOPPY: return marked_hdd().empty() ? "A: boot this floppy   Y: DOS prompt on A:"
 		                                            : "A: boot this floppy with C:   Y: DOS prompt";
@@ -303,6 +305,9 @@ struct Launcher {
 		case LK_FLOPPY:
 			if (launcher_cmds_boot(path, e->kind, marked_hdd(), cmds, error)) return true;
 			break;
+		case LK_PROGRAM:
+			if (launcher_cmds_run(path, mark_cd, true, cmds, error)) return true;
+			break;
 		}
 		message = error;
 		return false;
@@ -340,6 +345,11 @@ struct Launcher {
 		LauncherKind disk_kind = mark_disk_kind;
 		if (e && (e->kind == LK_HDD || e->kind == LK_FLOPPY)) { disk = current_path(); disk_kind = e->kind; }
 		else if (e && e->kind == LK_CD) return boot_cd(cmds);
+		else if (e && e->kind == LK_PROGRAM) {
+			if (launcher_cmds_run(current_path(), mark_cd, false, cmds, error)) return true;
+			message = error;
+			return false;
+		}
 		if (disk.empty() && cd.empty()) {
 			message = "Pick a disk or CD image first.";
 			return false;
