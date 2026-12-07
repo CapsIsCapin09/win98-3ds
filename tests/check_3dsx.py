@@ -11,8 +11,15 @@ occurred" in the "loader" process (R0 = D96077FA), so the app never starts.
 
 GCC can cause this: when code stores "instruction bits + symbol address" in
 one constant, that constant can't be relocated (see HIDE_ADDRESS in
-src/cpu/core_dynrec/risc_armv4le-o3.h). Exits with 1 if any file has such a
-relocation.
+src/cpu/core_dynrec/risc_armv4le-o3.h).
+
+It also looks for ARM "svc 0x91" and "svc 0x93" (Luma3DS's
+svcFlushDataCacheRange and svcInvalidateInstructionCacheRange). They repeat
+the cache operation on the other CPU cores, where the address belongs to
+another process, and the kernel crashes with a data abort on core 1 or 2
+(see src/platform/ctr/ctr_cache.s).
+
+Exits with 1 if any file has either problem.
 """
 import struct
 import sys
@@ -39,7 +46,8 @@ def check(path):
     for _ in range(3):
         tables.append(struct.unpack_from('<%dI' % ntab, d, off))
         off += rsz
-    mem[0:code] = d[off:off + code]
+    code_bytes = d[off:off + code]
+    mem[0:code] = code_bytes
     off += code
     mem[starts[1]:starts[1] + ro] = d[off:off + ro]
     off += ro
@@ -66,14 +74,22 @@ def check(path):
                         bad.setdefault((seg, kind, sub), []).append((BASE + pos * 4, word))
                     pos += 1
 
-    print(path, 'ok' if not bad else 'Luma3DS CAN\'T LOAD THIS:')
+    svcs = []
+    for i in range(0, len(code_bytes) - 3, 4):
+        word = struct.unpack_from('<I', code_bytes, i)[0]
+        if word in (0xEF000091, 0xEF000093):
+            svcs.append((BASE + i, word & 0xFF))
+
+    print(path, 'ok' if not bad and not svcs else 'PROBLEMS:')
     for (seg, kind, sub), lst in sorted(bad.items()):
-        print('  %s segment, %s relocation, top bits %d: %d words, e.g. %s' % (
+        print('  Luma3DS can\'t load this: %s segment, %s relocation, top bits %d: %d words, e.g. %s' % (
             ['code', 'rodata', 'data'][seg], ['absolute', 'relative'][kind], sub, len(lst),
             ', '.join('%08X=%08X' % x for x in lst[:4])))
-    if bad:
+    for addr, num in svcs:
+        print('  svc 0x%02X at %08X: crashes the kernel on another core' % (num, addr))
+    if bad or svcs:
         print('  Find the code with: arm-none-eabi-addr2line -e <the .elf> <address>')
-    return not bad
+    return not bad and not svcs
 
 
 if __name__ == '__main__':
