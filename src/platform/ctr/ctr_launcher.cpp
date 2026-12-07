@@ -2,6 +2,7 @@
 // disk or floppy image, or opens a DOS prompt with a CD image on D:.
 #include <3ds.h>
 #include <dirent.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,6 +11,8 @@
 #include "ctr_launcher_core.h"
 
 static const char* LAST_DIR_FILE = "sdmc:/3ds/DOSBox/launcher.txt";
+static const char* CDBOOT_DIR    = "sdmc:/3ds/DOSBox";
+static const char* CDBOOT_FILE   = "sdmc:/3ds/DOSBox/cdboot.ima";  // floppy image taken from a bootable CD
 
 static const int ROW_PITCH = 11;   // pixels per text row
 static const int LIST_TOP  = 1;    // first list row
@@ -150,8 +153,12 @@ struct Launcher {
 	std::string message;            // error or note; cleared on the next key press
 	std::string mark_disk, mark_cd; // extra drives picked with X
 	LauncherKind mark_disk_kind;
+	int newdisk;                    // size picked for a new hard disk, or -1
 
-	Launcher() : sel(0), scroll(0), mark_disk_kind(LK_HDD) {}
+	Launcher() : sel(0), scroll(0), mark_disk_kind(LK_HDD), newdisk(-1) {}
+
+	// the marked disk, if it is a hard disk (attached when booting a floppy or CD)
+	std::string marked_hdd() const { return mark_disk_kind == LK_HDD ? mark_disk : ""; }
 
 	void open(const std::string& d, const std::string& select_name = "") {
 		std::vector<LauncherEntry> list;
@@ -202,9 +209,11 @@ struct Launcher {
 		switch (e->kind) {
 		case LK_PARENT: return "A: go up a folder";
 		case LK_DIR:    return "A: open folder";
-		case LK_CD:     return "A: DOS prompt with this CD on D:";
+		case LK_CD:     return marked_hdd().empty() ? "A: DOS prompt, CD on D:   Y: boot the CD"
+		                                            : "A: DOS prompt, CD on D:   Y: boot the CD with C:";
 		case LK_HDD:    return "A: boot this disk   Y: DOS prompt, disk on C:";
-		case LK_FLOPPY: return "A: boot this floppy   Y: DOS prompt, floppy on A:";
+		case LK_FLOPPY: return marked_hdd().empty() ? "A: boot this floppy   Y: DOS prompt on A:"
+		                                            : "A: boot this floppy with C:   Y: DOS prompt";
 		}
 		return "";
 	}
@@ -245,12 +254,20 @@ struct Launcher {
 			hline(LIST_TOP + LIST_ROWS, SCREEN_W - 1);
 		}
 
-		std::string disk_drive = (mark_disk_kind == LK_FLOPPY) ? "A:" : "C:";
-		text(16, TEXT_X, fit("Marked disk: " + (mark_disk.empty() ? std::string("none") : disk_drive + " " + launcher_basename(mark_disk)), SCREEN_W - 2 * TEXT_X));
-		text(17, TEXT_X, fit("Marked CD: " + (mark_cd.empty() ? std::string("none") : "D: " + launcher_basename(mark_cd)), SCREEN_W - 2 * TEXT_X));
-		text(18, TEXT_X, fit(message.empty() ? hint() : message, SCREEN_W - 2 * TEXT_X));
-		text(19, TEXT_X, fit("X: mark as extra drive   B: up   L/R: page", SCREEN_W - 2 * TEXT_X));
-		text(20, TEXT_X, fit("START: skip launcher (normal DOSBox)", SCREEN_W - 2 * TEXT_X));
+		const int full = SCREEN_W - 2 * TEXT_X;
+		if (newdisk >= 0) {
+			bar(16, COLOR_LINE);
+			text(16, TEXT_X, "New hard disk in this folder (FAT16)");
+			text(17, TEXT_X, std::string("Size:  < ") + launcher_newdisk_label(newdisk) + " >   Left/Right: change");
+			text(18, TEXT_X, fit(message.empty() ? std::string("A: create   B: cancel") : message, full));
+		} else {
+			std::string disk_drive = (mark_disk_kind == LK_FLOPPY) ? "A:" : "C:";
+			text(16, TEXT_X, fit("Marked disk: " + (mark_disk.empty() ? std::string("none") : disk_drive + " " + launcher_basename(mark_disk)), full));
+			text(17, TEXT_X, fit("Marked CD: " + (mark_cd.empty() ? std::string("none") : "D: " + launcher_basename(mark_cd)), full));
+			text(18, TEXT_X, fit(message.empty() ? hint() : message, full));
+		}
+		text(19, TEXT_X, fit("X: mark 2nd drive   B: up   SELECT: new hard disk", full));
+		text(20, TEXT_X, fit("L/R: page   START: skip launcher (normal DOSBox)", full));
 
 		gfxFlushBuffers();
 		gfxScreenSwapBuffers(GFX_BOTTOM, false);
@@ -284,11 +301,35 @@ struct Launcher {
 			break;
 		case LK_HDD:
 		case LK_FLOPPY:
-			if (launcher_cmds_boot(path, e->kind, cmds, error)) return true;
+			if (launcher_cmds_boot(path, e->kind, marked_hdd(), cmds, error)) return true;
 			break;
 		}
 		message = error;
 		return false;
+	}
+
+	// Y on a CD image: boot the floppy image inside it, with the marked hard disk as C:.
+	bool boot_cd(std::vector<std::string>& cmds) {
+		std::string error;
+		mkdir(CDBOOT_DIR, 0777);
+		if (launcher_extract_cdboot(current_path(), CDBOOT_FILE, error) &&
+		    launcher_cmds_boot(CDBOOT_FILE, LK_FLOPPY, marked_hdd(), cmds, error)) return true;
+		message = error;
+		return false;
+	}
+
+	void create_disk() {
+		std::string path = launcher_unique_path(dir, "Win98 disk", ".img");
+		message = "Creating " + launcher_basename(path) + " ...";
+		draw();
+		std::string error;
+		if (launcher_make_hdd(path, newdisk, error)) {
+			newdisk = -1;
+			open(dir, launcher_basename(path));
+			message = "Created. Y: DOS prompt with it on C:   X: mark it";
+		} else {
+			message = error;
+		}
 	}
 
 	// Y button: DOS prompt with the highlighted image plus the marked one.
@@ -297,14 +338,13 @@ struct Launcher {
 		std::string error;
 		std::string disk = mark_disk, cd = mark_cd;
 		LauncherKind disk_kind = mark_disk_kind;
-		bool on_cd = false;
 		if (e && (e->kind == LK_HDD || e->kind == LK_FLOPPY)) { disk = current_path(); disk_kind = e->kind; }
-		else if (e && e->kind == LK_CD) { cd = current_path(); on_cd = true; }
+		else if (e && e->kind == LK_CD) return boot_cd(cmds);
 		if (disk.empty() && cd.empty()) {
 			message = "Pick a disk or CD image first.";
 			return false;
 		}
-		if (launcher_cmds_dos(disk, disk_kind, cd, on_cd, cmds, error)) return true;
+		if (launcher_cmds_dos(disk, disk_kind, cd, false, cmds, error)) return true;
 		message = error;
 		return false;
 	}
@@ -331,6 +371,17 @@ bool ctr_launcher(std::vector<std::string>& cmds) {
 			redraw = true;
 		}
 
+		if (l.newdisk >= 0) {  // picking the size of a new hard disk
+			int n = launcher_newdisk_count();
+			if (rep & KEY_LEFT)  l.newdisk = (l.newdisk + n - 1) % n;
+			if (rep & KEY_RIGHT) l.newdisk = (l.newdisk + 1) % n;
+			if (down & KEY_B) l.newdisk = -1;
+			if (down & KEY_A) l.create_disk();
+			if (redraw) { l.draw(); redraw = false; }
+			gspWaitForVBlank();
+			continue;
+		}
+		if (down & KEY_SELECT) l.newdisk = 2;  // 1 GB
 		if (down & KEY_START) break;
 		if (rep & KEY_UP)   l.move(-1);
 		if (rep & KEY_DOWN) l.move(1);

@@ -2,8 +2,15 @@
 ; writes a marker sector ("BOOTOK", boot drive, INT 13h AH=08 results) to
 ; cylinder 0, head 0, sector 2 of the boot drive, then prints it and halts.
 ; Assemble with -DDRIVE=0x80 (hard disk MBR) or -DDRIVE=0x00 (floppy).
+; With -DVBR it starts with a jump over a FAT boot sector's BPB, so it can be
+; put into a partition's boot sector (bytes 0-2 and 3Eh-1FDh) to test an MBR.
 bits 16
 org 0x7C00
+%ifdef VBR
+	jmp short start
+	nop
+	times 0x3E-($-$$) db 0
+%endif
 start:
 	cli
 	xor ax, ax

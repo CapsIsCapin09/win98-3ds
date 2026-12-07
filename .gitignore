@@ -5,3 +5,4 @@ build*/
 *.map
 *.bgr.o
 *_bgr.h
+src/platform/ctr/launcher/*.bin

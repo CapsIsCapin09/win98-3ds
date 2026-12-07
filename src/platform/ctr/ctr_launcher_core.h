@@ -40,9 +40,22 @@ bool launcher_list(const std::string& dir, std::vector<LauncherEntry>& out);
 // partition table (falls back to 63 sectors x 16 heads, DOSBox's own guess).
 bool launcher_hdd_geometry(const std::string& path, LauncherGeometry& g, std::string& error);
 
-// DOSBox commands that boot a hard disk or floppy image.
-bool launcher_cmds_boot(const std::string& path, LauncherKind kind,
+// DOSBox commands that boot a hard disk or floppy image. When booting a
+// floppy, attach_hdd (if not empty) is attached as the first hard disk (C:).
+bool launcher_cmds_boot(const std::string& path, LauncherKind kind, const std::string& attach_hdd,
                         std::vector<std::string>& cmds, std::string& error);
+
+// New hard disk images: an MBR, one empty FAT16 partition, 63 sectors x
+// 520 cylinders, with the heads picked for the size.
+int         launcher_newdisk_count();
+const char* launcher_newdisk_label(int size);
+bool        launcher_make_hdd(const std::string& path, int size, std::string& error);
+
+// dir/base.ext, or dir/base 2.ext, dir/base 3.ext ... whichever doesn't exist yet.
+std::string launcher_unique_path(const std::string& dir, const std::string& base, const std::string& ext);
+
+// Copies the floppy image a bootable CD image (El Torito) starts from to out.
+bool launcher_extract_cdboot(const std::string& iso, const std::string& out, std::string& error);
 
 // DOSBox commands that open a DOS prompt with a disk image (C: or A:) and/or
 // a CD image (D:). Either path may be empty. The prompt starts on the CD when

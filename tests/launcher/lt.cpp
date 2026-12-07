@@ -27,7 +27,7 @@ static int print(bool ok, const std::vector<std::string>& cmds, const std::strin
 }
 
 int main(int argc, char** argv) {
-	if (argc < 3) { fprintf(stderr, "usage: lt list|geom|parent|boot|dos ...\n"); return 2; }
+	if (argc < 3) { fprintf(stderr, "usage: lt list|geom|parent|boot|dos|make|unique|cdboot ...\n"); return 2; }
 	std::string op = argv[1];
 	std::vector<std::string> cmds;
 	std::string error;
@@ -46,7 +46,18 @@ int main(int argc, char** argv) {
 		return 0;
 	}
 	if (op == "boot" && argc >= 4)
-		return print(launcher_cmds_boot(argv[2], kind_of(argv[3]), cmds, error), cmds, error);
+		return print(launcher_cmds_boot(argv[2], kind_of(argv[3]), argc >= 5 ? argv[4] : "", cmds, error), cmds, error);
+	if (op == "make" && argc >= 4) {  // make PATH SIZE (0-3)
+		if (!launcher_make_hdd(argv[2], atoi(argv[3]), error)) { printf("ERROR: %s\n", error.c_str()); return 1; }
+		printf("made %s (%s)\n", argv[2], launcher_newdisk_label(atoi(argv[3])));
+		return 0;
+	}
+	if (op == "unique" && argc >= 5) { printf("%s\n", launcher_unique_path(argv[2], argv[3], argv[4]).c_str()); return 0; }
+	if (op == "cdboot" && argc >= 4) {  // cdboot ISO OUT
+		if (!launcher_extract_cdboot(argv[2], argv[3], error)) { printf("ERROR: %s\n", error.c_str()); return 1; }
+		printf("extracted\n");
+		return 0;
+	}
 	if (op == "dos" && argc >= 6)
 		return print(launcher_cmds_dos(argv[2], kind_of(argv[3]), argv[4], atoi(argv[5]) != 0, cmds, error), cmds, error);
 	fprintf(stderr, "bad arguments\n");

@@ -53,7 +53,7 @@ void hidScanInput(void) {
 	const std::string& l = script[line_no++];
 	static const struct { const char* name; u32 key; } keys[] = {
 		{"A", KEY_A}, {"B", KEY_B}, {"X", KEY_X}, {"Y", KEY_Y}, {"L", KEY_L}, {"R", KEY_R},
-		{"START", KEY_START}, {"UP", KEY_DUP}, {"DOWN", KEY_DDOWN}, {"LEFT", KEY_DLEFT}, {"RIGHT", KEY_DRIGHT},
+		{"START", KEY_START}, {"SELECT", KEY_SELECT}, {"UP", KEY_DUP}, {"DOWN", KEY_DDOWN}, {"LEFT", KEY_DLEFT}, {"RIGHT", KEY_DRIGHT},
 	};
 	unsigned x, y;
 	if (sscanf(l.c_str(), "TOUCH %u %u", &x, &y) == 2) { down = KEY_TOUCH; touch.px = x; touch.py = y; return; }
